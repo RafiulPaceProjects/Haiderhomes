@@ -1,0 +1,15 @@
+.agents
+node_modules
+.pnpm-store
+.plasmo
+build
+dist
+coverage
+output
+.DS_Store
+.env
+.env.*
+!.env.example
+tsconfig.tsbuildinfo
+tmp-lmdb-test*
+supabase/.temp

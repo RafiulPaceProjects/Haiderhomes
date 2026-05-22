@@ -1,0 +1,23 @@
+# Layer: Supabase Configuration
+# Purpose: Provides local Supabase project defaults for Edge Functions and migrations.
+# Do not store secrets, API keys, or service-role keys in this file.
+
+project_id = "jpkvravqwdrpxpdexglq"
+
+[functions.property-search]
+verify_jwt = true
+
+[functions.record-copy]
+verify_jwt = true
+
+[functions.rentcast-property]
+verify_jwt = true
+
+[functions.rentcast-avm]
+verify_jwt = true
+
+[functions.fema-disasters]
+verify_jwt = true
+
+[functions.usgs-earthquakes]
+verify_jwt = true
