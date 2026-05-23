@@ -29,6 +29,11 @@ Completed on 2026-05-23:
 - `pnpm smoke:live`: not run successfully because local environment lacked:
   - `PLASMO_PUBLIC_SUPABASE_URL`
   - `PLASMO_PUBLIC_SUPABASE_ANON_KEY`
+- Follow-up check on 2026-05-23:
+  - Found `src/services/ai-adapter.ts` with copied line-number prefixes that broke TypeScript parsing.
+  - Removed the prefixes and reran `pnpm qa`: passed.
+  - Paperclip health endpoint returned `status: ok`, `bootstrapStatus: ready`, private local deployment mode.
+  - `pnpm smoke:live` remains blocked by missing local Supabase public env vars.
 
 ## Paperclip Company
 
@@ -46,24 +51,20 @@ Paperclip is the operating/control plane and should remain separate from the Chr
 - Data Engineer: RentCast, FEMA, USGS, Google Maps, Zillow-compatible provider behavior and normalization.
 - Security Officer: secret hygiene, PII/privacy, insurance-domain and ACORD safety language.
 
-All Paperclip agents were moved to Kimi/Moonshot model `moonshot-v1-128k` because Hermes Agent now requires at least a 64k context window.
+All Paperclip agents were moved to NVIDIA model `qwen/qwen3-next-80b-a3b-instruct` on 2026-05-23 for sustainable longer-running company execution. The heavier `qwen/qwen3-coder-480b-a35b-instruct` verified successfully but hit NVIDIA HTTP 429 under concurrent Paperclip load, so it should be reserved for focused coding bursts. The CEO agent is active and specialist agents have focused issues queued.
 
 ## Current Blockers
 
-1. Kimi/Moonshot account billing
-   - Paperclip agent heartbeats hit HTTP 429: insufficient balance.
-   - Fix: recharge Kimi/Moonshot or move Paperclip agents to another funded provider.
-
-2. Live backend smoke test
+1. Live backend smoke test
    - Local environment does not currently expose the Supabase public URL and anon key needed by `pnpm smoke:live`.
    - Fix: set `PLASMO_PUBLIC_SUPABASE_URL` and `PLASMO_PUBLIC_SUPABASE_ANON_KEY`, then rerun `pnpm smoke:live`.
 
-3. GitHub deployment/CI
+2. GitHub deployment/CI
    - Remote is configured for `https://github.com/RafiulPaceProjects/Haiderhomes.git`.
    - GitHub CLI is installed but not authenticated.
    - Fix: run `gh auth login`, then commit/push and verify GitHub Actions.
 
-4. Production Supabase secrets
+3. Production Supabase secrets
    - Before public deployment, verify Supabase Edge Function secrets exist and are correct:
      - `RENTCAST_API_KEY`
      - `GOOGLE_MAPS_API_KEY`

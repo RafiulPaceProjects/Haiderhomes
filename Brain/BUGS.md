@@ -12,6 +12,13 @@ When adding bugs, include:
 
 ## Resolved
 
+### AI adapter source had copied line-number prefixes
+
+- What happened: `pnpm qa` failed during TypeScript typecheck with many syntax errors in `src/services/ai-adapter.ts` because each source line had a copied `N|` line-number prefix.
+- Expected behavior: The AI adapter should be valid TypeScript and QA should pass.
+- Fix: Removed the copied line-number prefixes from `src/services/ai-adapter.ts` without changing adapter behavior.
+- Verified on: 2026-05-23 with `pnpm qa` passing.
+
 ### Jest cannot run TypeScript ESM test files
 
 - What happened: `pnpm exec jest --runInBand` failed with TS1295 due to `verbatimModuleSyntax` conflicts.

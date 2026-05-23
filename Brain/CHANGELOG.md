@@ -32,6 +32,10 @@
 - Verified deploy package on 2026-05-23: `pnpm ready:prod`, `pnpm qa`, and `pnpm package` passed; `build/chrome-mv3-prod.zip` produced.
 - Recorded current public-deploy blockers: missing local Supabase public env vars for `pnpm smoke:live`, GitHub CLI not authenticated, and Kimi/Moonshot insufficient-balance HTTP 429 for Paperclip agent heartbeats.
 - Added `Brain/COMPANY_STATUS.md` as the current operational status source for company/software readiness.
+- Fixed `src/services/ai-adapter.ts` after copied line-number prefixes caused TypeScript syntax errors; reran `pnpm qa` successfully.
+- Confirmed Paperclip local health endpoint is OK while live smoke testing remains blocked by missing local Supabase public env vars.
+- Moved Hermes global config and all HaiderHomes Paperclip `hermes_local` agents to NVIDIA provider `nvidia`, sustainable always-on model `qwen/qwen3-next-80b-a3b-instruct`; heavier `qwen/qwen3-coder-480b-a35b-instruct` verified but hit HTTP 429 under concurrent Paperclip load.
+- Created a new Paperclip company execution slate for the broker-superpower north star: CEO coordination, Pretext/UX spike, data moat, architecture, QA benchmark, and security/compliance review.
 
 ## 0.1.0
 

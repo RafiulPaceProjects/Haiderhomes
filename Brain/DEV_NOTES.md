@@ -40,8 +40,11 @@
 - `property_searches` stores compact normalized snapshots and provider statuses, not full raw provider payloads.
 - Paperclip control plane is local at `http://127.0.0.1:3100`; health endpoint is `/api/health`.
 - Paperclip company ID is `b98d93d6-8f28-4867-8e36-471e69c959dc`; agents operate in `/Users/rafiul/Documents/HaiderHomes`.
-- Paperclip agents currently use Kimi/Moonshot `moonshot-v1-128k`; `moonshot-v1-32k` is below Hermes Agent's current 64k minimum context requirement.
-- Kimi/Moonshot heartbeats can fail with HTTP 429 insufficient balance until the account is recharged or agents move to another funded provider.
+- Paperclip agents were moved to NVIDIA on 2026-05-23: provider `nvidia`, model `qwen/qwen3-next-80b-a3b-instruct` for more sustainable long-running company execution.
+- NVIDIA credentials are stored in local Hermes env as `NVIDIA_API_KEY`; do not put the key in repo docs or source.
+- NVIDIA verification passed on 2026-05-23 with Hermes using both `qwen/qwen3-coder-480b-a35b-instruct` and `qwen/qwen3-next-80b-a3b-instruct`.
+- `qwen/qwen3-coder-480b-a35b-instruct` is stronger for deep coding bursts but triggered HTTP 429 under concurrent Paperclip heartbeats, so reserve it for focused work rather than always-on company routing.
+- `nvidia/llama-3.1-nemotron-ultra-253b-v1` returned provider-side 404 for this account, so do not route Paperclip agents to it unless access changes.
 - Current deploy gates as of 2026-05-23: `pnpm ready:prod`, `pnpm qa`, and `pnpm package` pass; `build/chrome-mv3-prod.zip` exists.
 - `pnpm smoke:live` requires `PLASMO_PUBLIC_SUPABASE_URL` and `PLASMO_PUBLIC_SUPABASE_ANON_KEY`; if missing, public deploy remains yellow.
 - GitHub remote is `https://github.com/RafiulPaceProjects/Haiderhomes.git`; `gh auth login` is required before pushing/CI verification.
