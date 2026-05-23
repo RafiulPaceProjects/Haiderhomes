@@ -3,7 +3,7 @@
 // Do not render UI or make direct vendor calls outside dedicated provider services in this file.
 
 import { ACORD_PREFILL_LABELS } from "~/lib/constants"
-import { hasLiveBackendConfig, invokePropertySearch } from "~/lib/api-client"
+import { allowsMockFallback, hasLiveBackendConfig, invokePropertySearch } from "~/lib/api-client"
 import { normalizeProperty } from "~/lib/normalize-property"
 import type {
   AcordPrefillRow,
@@ -105,12 +105,20 @@ async function searchMockProperty(address: string): Promise<PropertyResearchResu
 
 export async function searchProperty(address: string): Promise<PropertyResearchResult> {
   if (!hasLiveBackendConfig()) {
+    if (!allowsMockFallback()) {
+      throw new Error("Live backend is not configured and mock fallback is disabled.")
+    }
+
     return searchMockProperty(address)
   }
 
   try {
     return await invokePropertySearch(address)
   } catch (error) {
+    if (!allowsMockFallback()) {
+      throw error
+    }
+
     const mockResult = await searchMockProperty(address)
     const message = error instanceof Error ? error.message : "Live backend request failed."
 

@@ -2,8 +2,7 @@
 
 Property Risk Copilot is a Plasmo Chrome Extension side-panel app for property insurance agents. It helps research public-record property facts, draft ACORD 80-style prefill answers, identify missing underwriting questions, and copy a concise summary.
 
-Current state: foundation only, mock data only, no live APIs, no authentication, no database persistence.
-Current live MVP path: the extension can call Supabase Edge Functions when public Supabase env vars are configured. If they are missing, it falls back to mock data.
+Current state: live MVP candidate. The extension can call Supabase Edge Functions when public Supabase env vars are configured. Local/demo mock fallback is available, but production builds should keep mock fallback disabled.
 
 ## Run Locally
 
@@ -13,6 +12,29 @@ pnpm dev
 ```
 
 `pnpm install` also runs a small local compatibility patch that makes Plasmo use Parcel's filesystem cache instead of LMDB. This avoids native cache failures in restricted local environments and does not change extension runtime code.
+
+## QA Checks
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+Or run all local gates:
+
+```bash
+pnpm qa
+```
+
+To smoke-test the deployed live Supabase path:
+
+```bash
+PLASMO_PUBLIC_SUPABASE_URL=... \
+PLASMO_PUBLIC_SUPABASE_ANON_KEY=... \
+QA_SMOKE_ADDRESS="742 Evergreen Terrace, Springfield, IL 62704" \
+pnpm smoke:live
+```
 
 ## Load In Chrome
 
@@ -68,20 +90,33 @@ Required Supabase secrets:
 
 ```bash
 supabase secrets set RENTCAST_API_KEY=...
+supabase secrets set GOOGLE_MAPS_API_KEY=...
 supabase secrets set SUPABASE_URL=...
 supabase secrets set SUPABASE_SERVICE_ROLE_KEY=...
 ```
+
+Optional low-cost Zillow-compatible lookup:
+
+```bash
+supabase secrets set ZILLOW_COMPATIBLE_API_KEY=...
+supabase secrets set ZILLOW_COMPATIBLE_BASE_URL=https://your-provider.example/v1/properties
+supabase secrets set ENABLE_ZILLOW_COMPATIBLE_LOOKUP=true
+supabase secrets set REAL_ESTATE_SEARCH_DEPTH=low_cost
+```
+
+`property-search` now uses an orchestrator policy: Supabase cache first, geocoding/search hints second, RentCast as the primary paid property/AVM source, free FEMA/USGS context after coordinates/state are known, and optional Zillow-compatible lookup only when enabled. In `low_cost` mode the Zillow-compatible call is skipped unless primary sources are incomplete or the request explicitly sends `includeZillow: true`; use `REAL_ESTATE_SEARCH_DEPTH=deep` when freshness is worth the extra call. Zillow does not provide a broadly available public property-data API, so this integration is intentionally provider-compatible rather than scraper-specific.
 
 Required extension env vars:
 
 ```bash
 PLASMO_PUBLIC_SUPABASE_URL=...
 PLASMO_PUBLIC_SUPABASE_ANON_KEY=...
+PLASMO_PUBLIC_ALLOW_MOCK_FALLBACK=false
 ```
 
 ## Current Limitations
 
-- Uses one mock property.
+- Local/demo mode can use one mock property when mock fallback is enabled.
 - Live RentCast, FEMA, USGS, and Supabase calls require deployed/configured Supabase Edge Functions.
 - Market value is displayed only as market context, never replacement cost.
 - Unknown public-record fields remain unknown.

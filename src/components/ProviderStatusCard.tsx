@@ -63,6 +63,9 @@ export function ProviderStatusCard({ providerResults, mode }: ProviderStatusCard
                 <p className="truncate text-[10px] font-bold uppercase leading-3 tracking-[0.02em] text-ink-soft">
                   {result.operation}
                 </p>
+                {result.warnings.length > 0 ? (
+                  <p className="mt-0.5 text-xs leading-4 text-ink-soft">{result.warnings[0]}</p>
+                ) : null}
               </div>
             </div>
           )

@@ -9,6 +9,9 @@
     "build": "plasmo build",
     "package": "plasmo package",
     "postinstall": "node scripts/patch-plasmo-cache.cjs",
+    "smoke:live": "node scripts/smoke-live-backend.cjs",
+    "test": "jest --runInBand",
+    "qa": "pnpm typecheck && pnpm test && pnpm build",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -51,6 +54,9 @@
     "permissions": [
       "activeTab",
       "sidePanel"
+    ],
+    "host_permissions": [
+      "https://api.openai.com/*"
     ],
     "side_panel": {
       "default_path": "sidepanel.html"

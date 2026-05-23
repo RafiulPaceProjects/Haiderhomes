@@ -4,16 +4,13 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4"
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts"
-import { normalizeResearchResult } from "../_shared/property.ts"
-import {
-  fetchFemaDisasters,
-  fetchRentCastAvm,
-  fetchRentCastProperty,
-  fetchUsgsEarthquakes
-} from "../_shared/providers.ts"
+import { buildPrefillRows, buildSummary, normalizeResearchResult } from "../_shared/property.ts"
+import { runPropertyResearchOrchestrator } from "../_shared/research-orchestrator.ts"
 
 type SearchRequest = {
   address?: string
+  searchDepth?: "low_cost" | "deep"
+  includeZillow?: boolean
 }
 
 function validateRequest(body: SearchRequest): string | null {
@@ -66,29 +63,30 @@ Deno.serve(async (request) => {
     if (cached) {
       return jsonResponse({
         profile: cached.profile,
+        prefillRows: buildPrefillRows(cached.profile),
         providerResults: cached.provider_statuses,
         missingQuestions: cached.missing_questions,
         warnings: cached.warnings,
-        summaryText: "Property Risk Copilot Summary (Cached)",
+        summaryText: buildSummary(cached.profile),
         searchId: cached.id,
-        mode: "live-cached"
+        mode: "live"
       })
     }
   }
 
-  const rentCastApiKey = Deno.env.get("RENTCAST_API_KEY")
-  const propertyResult = await fetchRentCastProperty(address, rentCastApiKey)
-  const property = propertyResult.status === "success" ? propertyResult.data as Record<string, any> : null
-  const avmResult = property ? await fetchRentCastAvm(property.formattedAddress ?? address, rentCastApiKey) : await fetchRentCastAvm(address, rentCastApiKey)
-  const avm = avmResult.status === "success" ? avmResult.data as Record<string, unknown> : null
-  const [femaResult, usgsResult] = await Promise.all([
-    fetchFemaDisasters(property?.state, property?.county),
-    fetchUsgsEarthquakes(property?.latitude, property?.longitude)
-  ])
-  const fema = Array.isArray(femaResult.data) ? femaResult.data : []
-  const usgs = Array.isArray(usgsResult.data) ? usgsResult.data : []
-  const normalized = normalizeResearchResult(property, avm, fema, usgs, address)
-  const providerResults = [propertyResult, avmResult, femaResult, usgsResult]
+  const research = await runPropertyResearchOrchestrator(address, {
+    googleMapsApiKey: Deno.env.get("GOOGLE_MAPS_API_KEY"),
+    rentCastApiKey: Deno.env.get("RENTCAST_API_KEY"),
+    zillowCompatibleApiKey: Deno.env.get("ZILLOW_COMPATIBLE_API_KEY"),
+    zillowCompatibleBaseUrl: Deno.env.get("ZILLOW_COMPATIBLE_BASE_URL"),
+    enableZillowCompatibleLookup: body.includeZillow === true || Deno.env.get("ENABLE_ZILLOW_COMPATIBLE_LOOKUP") === "true",
+    searchDepth: body.searchDepth ?? (Deno.env.get("REAL_ESTATE_SEARCH_DEPTH") === "deep" ? "deep" : "low_cost")
+  })
+  const normalized = normalizeResearchResult(research.property, research.avm, research.fema, research.usgs, research.lookupAddress, {
+    latestListing: research.latestListing,
+    searchHints: research.searchHints
+  })
+  const providerResults = research.providerResults
   let searchId: string | undefined
 
   if (supabase) {

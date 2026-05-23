@@ -4,7 +4,7 @@
 
 export type YesNoUnknown = "yes" | "no" | "unknown"
 
-export type ProviderName = "rentcast" | "fema" | "usgs" | "mock" | "supabase"
+export type ProviderName = "rentcast" | "fema" | "usgs" | "mock" | "supabase" | "google" | "zillow" | "orchestrator" | "agent_verified"
 
 export type ProviderStatus =
   | "success"
@@ -28,6 +28,18 @@ export type ProviderResult<T = unknown> = {
   data?: T
   warnings: string[]
   retrievedAt: string
+}
+
+export type AddressSuggestion = {
+  id: string
+  formattedAddress: string
+  city?: string
+  state?: string
+  zipCode?: string
+  latitude?: number
+  longitude?: number
+  granularity?: string
+  placeId?: string
 }
 
 export type SourceFact<T> = {
@@ -67,6 +79,17 @@ export type UsgsEarthquakeContext = {
   pagerAlert?: string
   significance?: number
   sourceUrl?: string
+}
+
+export type RealEstateListingContext = {
+  source: "zillow" | "rentcast"
+  status?: string
+  price?: number
+  zestimate?: number
+  rentZestimate?: number
+  daysOnMarket?: number
+  listingUrl?: string
+  retrievedAt: string
 }
 
 export type InsurancePropertyProfile = {
@@ -135,6 +158,11 @@ export type InsurancePropertyProfile = {
   riskContext?: {
     fema?: FemaDisasterContext[]
     usgs?: UsgsEarthquakeContext[]
+  }
+
+  realEstateContext?: {
+    latestListing?: RealEstateListingContext
+    searchHints?: string[]
   }
 
   missingQuestions: string[]
@@ -249,7 +277,15 @@ export type RentCastAvmValue = {
 export type AcordPrefillRow = {
   label: string
   value: string
-  confidence: "public record" | "needs verification" | "unknown"
+  confidence: "public record" | "needs verification" | "confirmed" | "unknown"
+}
+
+export type AgentVerification = {
+  roofType?: string
+  roofUpdateYear?: string
+  coolingType?: string
+  pool?: YesNoUnknown
+  ownerOccupied?: YesNoUnknown
 }
 
 export type PropertySearchResult = {

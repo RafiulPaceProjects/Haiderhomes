@@ -2,7 +2,29 @@
 // Purpose: Calls external provider APIs from Supabase Edge Functions.
 // Do not expose API keys to the browser or convert provider payloads into UI labels here.
 
-import type { ProviderResult } from "./property.ts"
+import type { ProviderResult, RealEstateListingContext } from "./property.ts"
+
+type GoogleAddressSuggestion = {
+  id: string
+  formattedAddress: string
+  city?: string
+  state?: string
+  zipCode?: string
+  latitude?: number
+  longitude?: number
+  granularity?: string
+  placeId?: string
+}
+
+export type SearchHint = {
+  formattedAddress: string
+  city?: string
+  state?: string
+  zipCode?: string
+  latitude?: number
+  longitude?: number
+  placeId?: string
+}
 
 function now(): string {
   return new Date().toISOString()
@@ -25,6 +47,28 @@ function providerResult<T>(
   }
 }
 
+function numberFrom(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined
+}
+
+function stringFrom(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined
+}
+
+async function fetchWithTimeout(url: URL | string, init: RequestInit = {}, timeoutMs = 8000) {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), timeoutMs)
+
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: init.signal ?? controller.signal
+    })
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
 function rentCastStatus(status: number): ProviderResult["status"] {
   if (status === 401 || status === 403) {
     return "unauthorized"
@@ -41,6 +85,82 @@ function rentCastStatus(status: number): ProviderResult["status"] {
   return "provider_error"
 }
 
+function readAddressComponent(components: Record<string, any>[] | undefined, type: string, field: "longText" | "shortText" = "longText"): string | undefined {
+  const component = components?.find((item) => Array.isArray(item.types) && item.types.includes(type))
+  const value = component?.[field]
+
+  return typeof value === "string" ? value : undefined
+}
+
+function mapGoogleGeocodeResult(result: Record<string, any>, index: number): GoogleAddressSuggestion | null {
+  const formattedAddress = typeof result.formattedAddress === "string" ? result.formattedAddress : undefined
+
+  if (!formattedAddress) {
+    return null
+  }
+
+  const addressComponents = Array.isArray(result.addressComponents) ? result.addressComponents : undefined
+  const placeId = typeof result.placeId === "string" ? result.placeId : undefined
+  const latitude = typeof result.location?.latitude === "number" ? result.location.latitude : undefined
+  const longitude = typeof result.location?.longitude === "number" ? result.location.longitude : undefined
+
+  return {
+    id: placeId ?? `${formattedAddress}-${index}`,
+    formattedAddress,
+    city: readAddressComponent(addressComponents, "locality") ?? readAddressComponent(addressComponents, "postal_town"),
+    state: readAddressComponent(addressComponents, "administrative_area_level_1", "shortText"),
+    zipCode: readAddressComponent(addressComponents, "postal_code", "shortText"),
+    latitude,
+    longitude,
+    granularity: typeof result.granularity === "string" ? result.granularity : undefined,
+    placeId
+  }
+}
+
+export async function fetchGoogleAddressGeocode(address: string, apiKey: string | undefined) {
+  if (!apiKey) {
+    return providerResult<GoogleAddressSuggestion[]>("google", "address_geocode", "not_configured", ["GOOGLE_MAPS_API_KEY is not configured."], [])
+  }
+
+  const trimmedAddress = address.trim()
+
+  if (trimmedAddress.length < 5) {
+    return providerResult<GoogleAddressSuggestion[]>("google", "address_geocode", "bad_query", ["Enter a more complete address."], [])
+  }
+
+  const url = new URL(`https://geocode.googleapis.com/v4beta/geocode/address/${encodeURIComponent(trimmedAddress)}`)
+  url.searchParams.set("regionCode", "US")
+
+  try {
+    const response = await fetchWithTimeout(url, {
+      headers: {
+        "X-Goog-Api-Key": apiKey,
+        "X-Goog-FieldMask": "results.placeId,results.location,results.granularity,results.formattedAddress,results.postalAddress,results.addressComponents,results.types"
+      }
+    }, 6500)
+
+    if (!response.ok) {
+      const status = response.status === 400 ? "bad_query" : response.status === 401 || response.status === 403 ? "unauthorized" : response.status === 429 ? "rate_limited" : "provider_error"
+      return providerResult<GoogleAddressSuggestion[]>("google", "address_geocode", status, [`Google Geocoding request failed with ${response.status}.`], [])
+    }
+
+    const json = await response.json()
+    const results = Array.isArray(json.results) ? json.results : []
+    const suggestions = results
+      .map((result: Record<string, any>, index: number) => mapGoogleGeocodeResult(result, index))
+      .filter((suggestion: GoogleAddressSuggestion | null): suggestion is GoogleAddressSuggestion => Boolean(suggestion))
+      .slice(0, 5)
+
+    if (suggestions.length === 0) {
+      return providerResult<GoogleAddressSuggestion[]>("google", "address_geocode", "no_context", ["No matching Google Geocoding address candidates found."], [])
+    }
+
+    return providerResult<GoogleAddressSuggestion[]>("google", "address_geocode", "success", [], suggestions)
+  } catch {
+    return providerResult<GoogleAddressSuggestion[]>("google", "address_geocode", "network_error", ["Could not reach Google Geocoding API."], [])
+  }
+}
+
 export async function fetchRentCastProperty(address: string, apiKey: string | undefined) {
   if (!apiKey) {
     return providerResult("rentcast", "property_lookup", "not_configured", ["RENTCAST_API_KEY is not configured."])
@@ -52,7 +172,7 @@ export async function fetchRentCastProperty(address: string, apiKey: string | un
   url.searchParams.set("suppressLogging", "true")
 
   try {
-    const response = await fetch(url, { headers: { "X-Api-Key": apiKey } })
+    const response = await fetchWithTimeout(url, { headers: { "X-Api-Key": apiKey } }, 8000)
 
     if (!response.ok) {
       return providerResult("rentcast", "property_lookup", rentCastStatus(response.status), [`RentCast property lookup failed with ${response.status}.`])
@@ -82,7 +202,7 @@ export async function fetchRentCastAvm(address: string, apiKey: string | undefin
   url.searchParams.set("suppressLogging", "true")
 
   try {
-    const response = await fetch(url, { headers: { "X-Api-Key": apiKey } })
+    const response = await fetchWithTimeout(url, { headers: { "X-Api-Key": apiKey } }, 8000)
 
     if (!response.ok) {
       return providerResult("rentcast", "value_estimate", rentCastStatus(response.status), [`RentCast AVM lookup failed with ${response.status}.`])
@@ -92,6 +212,97 @@ export async function fetchRentCastAvm(address: string, apiKey: string | undefin
   } catch {
     return providerResult("rentcast", "value_estimate", "network_error", ["Could not reach RentCast AVM API."])
   }
+}
+
+function mapZillowCompatibleListing(data: Record<string, any>): RealEstateListingContext | null {
+  const property = Array.isArray(data.results) ? data.results[0] : data.property ?? data
+
+  if (!property || typeof property !== "object") {
+    return null
+  }
+
+  const financials = property.financials && typeof property.financials === "object" ? property.financials : {}
+  const facts = property.facts && typeof property.facts === "object" ? property.facts : {}
+
+  return {
+    source: "zillow",
+    status: stringFrom(property.status) ?? stringFrom(property.listingStatus) ?? stringFrom(property.homeStatus),
+    price: numberFrom(property.price) ?? numberFrom(property.listPrice) ?? numberFrom(financials.price),
+    zestimate: numberFrom(property.zestimate) ?? numberFrom(financials.zestimate),
+    rentZestimate: numberFrom(property.rentZestimate) ?? numberFrom(financials.rent_zestimate) ?? numberFrom(financials.rentZestimate),
+    daysOnMarket: numberFrom(property.daysOnMarket) ?? numberFrom(facts.daysOnMarket),
+    listingUrl: stringFrom(property.url) ?? stringFrom(property.listingUrl) ?? stringFrom(property.hdpUrl),
+    retrievedAt: now()
+  }
+}
+
+export async function fetchZillowCompatibleProperty(
+  address: string,
+  apiKey: string | undefined,
+  baseUrl: string | undefined
+) {
+  if (!apiKey || !baseUrl) {
+    return providerResult<RealEstateListingContext | null>(
+      "zillow",
+      "latest_listing_context",
+      "not_configured",
+      ["ZILLOW_COMPATIBLE_API_KEY and ZILLOW_COMPATIBLE_BASE_URL are not configured."],
+      null
+    )
+  }
+
+  try {
+    const url = new URL(baseUrl)
+    const response = await fetchWithTimeout(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": apiKey
+      },
+      body: JSON.stringify({
+        search: address,
+        type: "property",
+        max_items: 1
+      })
+    }, 10000)
+
+    if (!response.ok) {
+      const status = response.status === 400 ? "bad_query" : response.status === 401 || response.status === 403 ? "unauthorized" : response.status === 429 ? "rate_limited" : "provider_error"
+      return providerResult<RealEstateListingContext | null>("zillow", "latest_listing_context", status, [`Zillow-compatible provider failed with ${response.status}.`], null)
+    }
+
+    const listing = mapZillowCompatibleListing(await response.json())
+
+    if (!listing) {
+      return providerResult<RealEstateListingContext | null>("zillow", "latest_listing_context", "no_context", ["No Zillow-compatible listing context found."], null)
+    }
+
+    return providerResult<RealEstateListingContext>("zillow", "latest_listing_context", "success", [], listing)
+  } catch {
+    return providerResult<RealEstateListingContext | null>("zillow", "latest_listing_context", "network_error", ["Could not reach Zillow-compatible provider."], null)
+  }
+}
+
+export function buildGeocodeSearchHints(address: string, suggestion?: SearchHint | null): string[] {
+  const hints = new Set<string>([address.trim()])
+
+  if (suggestion?.formattedAddress) {
+    hints.add(suggestion.formattedAddress)
+  }
+
+  if (suggestion?.city && suggestion.state && suggestion.zipCode) {
+    hints.add(`${suggestion.city}, ${suggestion.state} ${suggestion.zipCode}`)
+  }
+
+  if (typeof suggestion?.latitude === "number" && typeof suggestion.longitude === "number") {
+    hints.add(`${suggestion.latitude.toFixed(5)},${suggestion.longitude.toFixed(5)}`)
+  }
+
+  if (suggestion?.placeId) {
+    hints.add(`google_place_id:${suggestion.placeId}`)
+  }
+
+  return Array.from(hints).filter(Boolean)
 }
 
 export async function fetchFemaDisasters(state?: string, county?: string) {
@@ -126,7 +337,7 @@ export async function fetchFemaDisasters(state?: string, county?: string) {
   url.searchParams.set("$metadata", "off")
 
   try {
-    const response = await fetch(url)
+    const response = await fetchWithTimeout(url, {}, 8000)
 
     if (!response.ok) {
       return providerResult("fema", "disaster_declarations", "provider_error", [`FEMA request failed with ${response.status}.`])
@@ -166,7 +377,7 @@ export async function fetchUsgsEarthquakes(latitude?: number, longitude?: number
   url.searchParams.set("limit", "10")
 
   try {
-    const response = await fetch(url)
+    const response = await fetchWithTimeout(url, {}, 8000)
 
     if (!response.ok) {
       return providerResult("usgs", "earthquake_events", response.status === 400 ? "bad_query" : "provider_error", [`USGS request failed with ${response.status}.`])

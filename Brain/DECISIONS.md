@@ -1,5 +1,12 @@
 # Decisions
 
+## 2026-05-22: Adoption of Physics-Driven Software Engineering Mandate
+
+- **Context:** The project is transitioning from a mock prototype to a live, multi-provider MVP. The complexity is increasing, requiring higher rigor in decision-making and documentation.
+- **Decision:** Adopt a "Lead Engineer" persona governed by `GEMINI.md`. This mandates first-principles thinking, Lean Six Sigma process optimization, and Brain-first documentation.
+- **Rationale:** To minimize technical entropy and maximize the kinetic energy of the development cycle. Ensuring every decision is derived from fundamental constraints (latency, cost, data integrity) prevents bloated architecture and unverified assumptions.
+- **Consequences:** All future sessions will follow strict documentation rules for bugs, notes, and roadmap updates. Conversational filler is eliminated in favor of high-signal engineering output.
+
 ## ADR-001: Start With Mock Services
 
 Decision:
@@ -112,20 +119,6 @@ Convert nearby earthquake history into an insurance eligibility or risk score.
 Impact:
 The app can show event counts, magnitudes, and dates without pretending to make earthquake coverage decisions.
 
-## ADR-009: FEMA Region Maps Are Administrative Context Only
-
-Decision:
-FEMA region GeoJSON from `FEMA/fema-maps`, OpenFEMA `FemaRegions`, or FEMA ArcGIS `RegHQs` will be treated as administrative map context only.
-
-Reason:
-The available `fema-maps` repository contains FEMA region boundaries and headquarters layers. These are not NFHL/FIRM flood-zone polygons and do not answer property-level flood exposure.
-
-Alternatives considered:
-Use FEMA region geometry as a proxy risk or flood map layer.
-
-Impact:
-The app may later display a FEMA region overlay or region label, but flood-zone verification must come from a proper flood map/NFHL/FIRM source or carrier-approved tool.
-
 ## ADR-010: USGS NSHMP Hazard Is Backend-Only Modeled Context
 
 Decision:
@@ -153,3 +146,17 @@ Use direct browser calls, Hono/Cloudflare Workers, or Next.js API routes.
 
 Impact:
 The extension remains thin and mock-capable. Provider calls, service-role persistence, and copy tracking live behind Supabase functions.
+
+## ADR-012: Treat Zillow As Licensed Or Provider-Compatible Listing Context
+
+Decision:
+Do not build against an assumed open Zillow public API. Support Zillow-like latest listing context through either approved Zillow/Retsly/Bridge access or a configurable Zillow-compatible provider adapter.
+
+Reason:
+Current research shows Zillow's public-record API terms describe licensed real-time access with written approval, no caching/retention, no bulk use, and strict daily limits. Bridge Interactive is the official Zillow Group / RESO-style route for MLS/listing access, but it depends on MLS/customer approval. Public "Zillow API" products are generally third-party wrappers, not a broadly open official Zillow API.
+
+Alternatives considered:
+Scrape Zillow pages, reverse engineer hidden Zillow endpoints, or treat third-party wrappers as official Zillow access.
+
+Impact:
+The app can still use latest listing/Zestimate-style context when legally and commercially configured, but it will label the source as market/listing context only. Low-cost orchestration will skip this call unless primary sources are incomplete, deep mode is enabled, or the user explicitly asks for Zillow-compatible lookup. Any official Zillow/Retsly/Bridge data must honor provider no-cache/no-retention terms.

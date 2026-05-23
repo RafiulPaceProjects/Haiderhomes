@@ -19,9 +19,10 @@ The app should assist agents, not replace carrier underwriting rules, insured at
 
 Current codebase status as of 2026-05-22:
 
-- Local directory is being prepared as a Git repo for diff visibility.
-- `pnpm run typecheck` passes.
-- `pnpm exec jest --runInBand` currently fails before running tests because the Jest/ts-jest ESM setup conflicts with TypeScript `verbatimModuleSyntax`.
+- Git is initialized on `main` with one baseline commit and no remote configured yet.
+- Working tree contains uncommitted live-MVP updates across the extension, Supabase functions, Brain docs, CI, and smoke-test tooling.
+- `pnpm qa` passes locally: TypeScript typecheck, Jest unit tests, and Plasmo production build all complete.
+- Plasmo may log an npm registry package-info fetch failure in restricted network environments while still completing the build.
 - Supabase Edge Functions exist under `supabase/functions`.
 - The extension calls `property-search` through `src/lib/api-client.ts` when `PLASMO_PUBLIC_SUPABASE_URL` and `PLASMO_PUBLIC_SUPABASE_ANON_KEY` are set.
 - `searchProperty` falls back to local mock data if live config is missing or the live backend request fails.

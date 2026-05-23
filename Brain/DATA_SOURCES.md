@@ -1,5 +1,79 @@
 # Data Sources
 
+## Zillow / Bridge / Zillow-Compatible APIs
+
+Researched: 2026-05-23.
+
+Current reality:
+
+- Zillow does not provide a broadly open, self-serve public property/listing API for ordinary app developers.
+- Zillow's own Public Records Data Terms describe a Retsly/Zillow real-time API, but access is licensed, requires account registration and written approval, limits usage to approved applications, forbids bulk access, forbids caching/retention, and historically lists a default 1,000 calls/day limit unless Zillow approves more.
+- Bridge Interactive is the closest official/enterprise-style path for normalized MLS/listing data. Bridge is a Zillow Group business and uses RESO Web API standards; access is controlled through MLS/customer approval and can include complementary datasets such as Zillow Public Records and Zestimates when authorized.
+- Third-party "Zillow API" products generally wrap public Zillow surfaces or licensed/aggregated real estate data. They can be useful for latest listing context, but they are not the same as an official Zillow public API.
+- Zillow listing availability can change by market because MLS/data-distribution relationships and listing access standards can change. Do not assume Zillow is complete for every metro.
+
+Official/primary sources checked:
+
+- Zillow Public Records Data Terms: `https://www.zillow.com/corp/PublicDataTerms.htm`
+- Zillow Listing Access Standards update: `https://www.zillow.com/news/updating-zillows-listing-access-standards-for-todays-market/`
+- Bridge API developer overview: `https://www.bridgeinteractive.com/developers/bridge-api/`
+- Zillow Group / Bridge RESO certification announcement: `https://investors.zillowgroup.com/investors/news-and-events/news/news-details/2017/Bridge-Interactive-Receives-RESO-Web-API-Certification/default.aspx`
+
+Third-party market examples checked:
+
+- Zillapi 2026 API availability guide: `https://zillapi.com/blog/is-zillow-api-still-available-2026/`
+- HasData Zillow Listing API docs: `https://docs.hasdata.com/apis/zillow/listing`
+- SearchAPI Zillow API docs: `https://www.searchapi.io/docs/zillow-api`
+
+Good for this app:
+
+- Latest listing context when a compliant provider is configured.
+- Listing status, list price, Zestimate-style value, rent estimate, days on market, URL, photos/schools/agent fields if a licensed provider returns them.
+- Market-facing context that may help an insurance agent ask better verification questions.
+- Detecting obvious inconsistencies between public record and active listing facts, such as beds/baths/square footage, property type, or recent status changes.
+
+Must not be used for:
+
+- Replacement cost / Coverage A.
+- Final underwriting truth.
+- Prior loss history.
+- Guaranteed occupancy, roof age, updates, or building condition.
+- Flood-zone determination.
+- Bulk property database creation unless the provider contract explicitly allows it.
+- Direct Zillow scraping or hidden endpoint reverse engineering.
+
+Implementation stance:
+
+- Keep Zillow-like data behind `ZILLOW_COMPATIBLE_*` Supabase secrets and provider adapter names.
+- Treat provider name `"zillow"` in status UI as "Zillow-compatible listing context" unless the configured provider is actually Zillow/Bridge-authorized.
+- Do not call Zillow or third-party Zillow wrappers from the browser extension.
+- Do not store provider keys in extension code or public env vars.
+- In low-cost mode, call this source only when primary sources are incomplete, the user explicitly requests a deeper lookup, or `REAL_ESTATE_SEARCH_DEPTH=deep`.
+- Persist only normalized, minimal, insurance-relevant context. Respect provider-specific no-cache/no-retention terms if official Zillow/Retsly/Bridge data is used.
+- Label all listing/Zestimate-like values as market/listing context, not underwriting truth.
+
+Recommended normalized fields:
+
+```ts
+type RealEstateListingContext = {
+  source: "zillow" | "rentcast";
+  status?: string;
+  price?: number;
+  zestimate?: number;
+  rentZestimate?: number;
+  daysOnMarket?: number;
+  listingUrl?: string;
+  retrievedAt: string;
+}
+```
+
+Realtime interpretation:
+
+- Official Zillow/Retsly terms use "real-time API" language for direct server calls, but the license prohibits caching and bulk access.
+- Bridge can support on-demand API access and replication workflows when MLS/customer access is approved.
+- Third-party wrapper "realtime" usually means the vendor fetches or refreshes data near request time; freshness, legality, caching rights, and cost vary by vendor.
+- For Property Risk Copilot, "realtime" should mean "latest provider context retrieved at search time and shown with provider status/retrievedAt," not guaranteed completeness.
+
 ## Google Maps Platform Geocoding API v4
 
 Official docs researched: 2026-05-22.

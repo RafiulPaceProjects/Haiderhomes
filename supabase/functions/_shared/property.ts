@@ -18,7 +18,7 @@ export type ProviderStatus =
   | "shape_error"
 
 export type ProviderResult<T = unknown> = {
-  provider: "rentcast" | "fema" | "usgs" | "mock" | "supabase"
+  provider: "rentcast" | "fema" | "usgs" | "mock" | "supabase" | "google" | "zillow" | "orchestrator"
   operation: string
   status: ProviderStatus
   data?: T
@@ -74,6 +74,17 @@ type RentCastAvm = {
   comparables?: unknown[]
 }
 
+export type RealEstateListingContext = {
+  source: "zillow" | "rentcast"
+  status?: string
+  price?: number
+  zestimate?: number
+  rentZestimate?: number
+  daysOnMarket?: number
+  listingUrl?: string
+  retrievedAt: string
+}
+
 type InsurancePropertyProfile = {
   address: Record<string, unknown>
   property: Record<string, unknown>
@@ -86,6 +97,10 @@ type InsurancePropertyProfile = {
   riskContext?: {
     fema?: unknown[]
     usgs?: unknown[]
+  }
+  realEstateContext?: {
+    latestListing?: RealEstateListingContext
+    searchHints?: string[]
   }
   missingQuestions: string[]
   warnings: string[]
@@ -146,7 +161,11 @@ export function normalizeResearchResult(
   avm: RentCastAvm | null,
   fema: unknown[],
   usgs: unknown[],
-  fallbackAddress: string
+  fallbackAddress: string,
+  options: {
+    latestListing?: RealEstateListingContext
+    searchHints?: string[]
+  } = {}
 ) {
   const profile: InsurancePropertyProfile = {
     address: {
@@ -201,6 +220,10 @@ export function normalizeResearchResult(
     riskContext: {
       fema,
       usgs
+    },
+    realEstateContext: {
+      latestListing: options.latestListing,
+      searchHints: options.searchHints ?? []
     },
     missingQuestions: [],
     warnings: []
@@ -263,6 +286,10 @@ function deriveWarnings(profile: InsurancePropertyProfile): string[] {
     warnings.push("Market value is not Coverage A. Use an RCE/manual estimator for replacement cost.")
   }
 
+  if (profile.realEstateContext?.latestListing?.price) {
+    warnings.push("Active listing and Zestimate-style values are market context only; verify occupancy, condition, and replacement cost separately.")
+  }
+
   if (typeof profile.property.yearBuilt === "number" && profile.property.yearBuilt < 1980) {
     warnings.push("Older homes usually require verified roof, plumbing, electrical, and HVAC update years.")
   }
@@ -273,7 +300,7 @@ function deriveWarnings(profile: InsurancePropertyProfile): string[] {
   return warnings
 }
 
-function buildPrefillRows(profile: InsurancePropertyProfile) {
+export function buildPrefillRows(profile: InsurancePropertyProfile) {
   return [
     { label: "Year Built", value: valueOrUnknown(profile.property.yearBuilt as number | undefined), confidence: profile.property.yearBuilt ? "public record" : "unknown" },
     { label: "Living Area", value: formatSquareFeet(profile.property.squareFootage), confidence: profile.property.squareFootage ? "public record" : "unknown" },
@@ -287,7 +314,7 @@ function buildPrefillRows(profile: InsurancePropertyProfile) {
   ]
 }
 
-function buildSummary(profile: InsurancePropertyProfile): string {
+export function buildSummary(profile: InsurancePropertyProfile): string {
   return [
     "Property Risk Copilot Summary",
     `Address: ${valueOrUnknown(profile.address.formattedAddress as string | undefined)}`,
@@ -298,6 +325,9 @@ function buildSummary(profile: InsurancePropertyProfile): string {
     `Pool: ${yesNoUnknownLabel(profile.exposures.pool)}`,
     `Owner Occupied: ${yesNoUnknownLabel(profile.ownership.ownerOccupied)}`,
     `Market Value: ${formatCurrency(profile.marketValue?.price)}`,
+    profile.realEstateContext?.latestListing
+      ? `Latest Listing Context: ${valueOrUnknown(profile.realEstateContext.latestListing.status)} · ${formatCurrency(profile.realEstateContext.latestListing.price)}`
+      : "Latest Listing Context: Unknown",
     "",
     "Missing / Verify:",
     ...profile.missingQuestions.map((question) => `- ${question}`),

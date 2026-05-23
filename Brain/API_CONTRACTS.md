@@ -1,6 +1,6 @@
 # API Contracts
 
-Current extension mode: live Supabase backend when configured, mock fallback when public Supabase env vars are absent.
+Current extension mode: live Supabase backend when configured. Mock fallback is allowed in non-production/local demo mode or when `PLASMO_PUBLIC_ALLOW_MOCK_FALLBACK=true`.
 
 Current local QA mode: live Supabase backend using project `jpkvravqwdrpxpdexglq`.
 
@@ -40,6 +40,7 @@ Supabase setup status:
 - `property-search` persists compact snapshots when Supabase service-role environment is available in the function runtime.
 - `RENTCAST_API_KEY` must be set in Supabase secrets before RentCast property and AVM providers can return live facts.
 - Google Geocoding is researched but not implemented. `GOOGLE_MAPS_API_KEY` is not configured yet.
+- Zillow-compatible latest listing context is adapter-based, not a direct open Zillow public API. Use `ZILLOW_COMPATIBLE_API_KEY`, `ZILLOW_COMPATIBLE_BASE_URL`, `ENABLE_ZILLOW_COMPATIBLE_LOOKUP`, and `REAL_ESTATE_SEARCH_DEPTH` only in Supabase Edge Function secrets/config.
 
 ## Live MVP Property Search Contract
 
@@ -78,6 +79,101 @@ Provider status semantics:
 - `not_configured`: backend secret/config is missing.
 - `unauthorized`, `rate_limited`, `bad_query`, `provider_error`, `network_error`, `shape_error`: unavailable/error states.
 - `mock`: local mock fallback.
+
+Cached live responses must return the same top-level contract as fresh live responses, including `prefillRows`, `summaryText`, and `mode: "live"`.
+
+## Zillow-Compatible Provider Contract Notes
+
+Researched: 2026-05-23.
+
+Access model:
+
+- No broad public Zillow API should be assumed.
+- Official-style access is either licensed Zillow/Retsly public-record access or Bridge Interactive / RESO Web API access when MLS/customer approval is granted.
+- Third-party wrappers can be used only through an explicit provider adapter and only if their terms allow the intended use.
+
+Backend request contract:
+
+```ts
+type ZillowCompatibleRequest = {
+  search: string;
+  type: "property";
+  max_items: 1;
+}
+```
+
+Current adapter expectation:
+
+- `POST {ZILLOW_COMPATIBLE_BASE_URL}`
+- Headers:
+  - `Content-Type: application/json`
+  - `X-API-Key: {ZILLOW_COMPATIBLE_API_KEY}`
+- Body:
+
+```json
+{
+  "search": "742 Evergreen Terrace, Springfield, IL 62704",
+  "type": "property",
+  "max_items": 1
+}
+```
+
+Accepted provider response shapes:
+
+- `results[0]`
+- `property`
+- root object
+
+Normalized output:
+
+```ts
+type RealEstateListingContext = {
+  source: "zillow" | "rentcast";
+  status?: string;
+  price?: number;
+  zestimate?: number;
+  rentZestimate?: number;
+  daysOnMarket?: number;
+  listingUrl?: string;
+  retrievedAt: string;
+}
+```
+
+Mapped source fields:
+
+- `status`, `listingStatus`, `homeStatus` -> `status`
+- `price`, `listPrice`, `financials.price` -> `price`
+- `zestimate`, `financials.zestimate` -> `zestimate`
+- `rentZestimate`, `financials.rent_zestimate`, `financials.rentZestimate` -> `rentZestimate`
+- `daysOnMarket`, `facts.daysOnMarket` -> `daysOnMarket`
+- `url`, `listingUrl`, `hdpUrl` -> `listingUrl`
+
+Orchestrator policy:
+
+- Default `searchDepth` is `"low_cost"`.
+- In low-cost mode, skip Zillow-compatible lookup when RentCast property and AVM both succeed.
+- Call Zillow-compatible lookup when:
+  - request body sets `includeZillow: true`;
+  - `REAL_ESTATE_SEARCH_DEPTH=deep`;
+  - primary property or AVM source is incomplete and `ENABLE_ZILLOW_COMPATIBLE_LOOKUP=true`.
+
+Provider result operation:
+
+```ts
+ProviderResult<RealEstateListingContext | null> {
+  provider: "zillow";
+  operation: "latest_listing_context";
+  status: ProviderStatus;
+}
+```
+
+Safety rules:
+
+- Do not call Zillow or Zillow-compatible APIs from the browser extension.
+- Do not scrape Zillow pages or hidden endpoints.
+- Do not store official Zillow/Retsly/Bridge data if contract terms forbid caching/retention.
+- Treat listings, Zestimates, and rent estimates as market context only.
+- Never map listing/Zestimate values to replacement cost, Coverage A, eligibility, occupancy truth, or prior-loss history.
 
 ## Google Geocoding Provider Contract Notes
 

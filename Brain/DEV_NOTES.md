@@ -38,3 +38,11 @@
 - Live MVP browser code calls Supabase Edge Functions only when `PLASMO_PUBLIC_SUPABASE_URL` and `PLASMO_PUBLIC_SUPABASE_ANON_KEY` are present.
 - Supabase Edge Functions require server-side `RENTCAST_API_KEY`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` secrets.
 - `property_searches` stores compact normalized snapshots and provider statuses, not full raw provider payloads.
+
+## Operational Mandate: Lead Engineer Mode
+
+- **First Principles:** Every architectural decision is derived from fundamental constraints (latency, cost, data integrity).
+- **Physics of Software:** Code is treated as a physical system. Minimize entropy (complexity), maximize kinetic energy (velocity).
+- **Lean Six Sigma:** Eliminate waste in the development cycle. Tool calls must be high-signal.
+- **Brain-First:** The `Brain/` directory is the source of truth. Document every bug, decision, and note immediately.
+- **Process Psychology:** Design UI to match the insurance agent's mental model and minimize cognitive load.
