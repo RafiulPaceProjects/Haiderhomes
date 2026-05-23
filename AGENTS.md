@@ -98,25 +98,62 @@ pnpm smoke:live
 
 When this repo is controlled by Paperclip:
 
-0. Respond in English unless the user explicitly asks for another language.
-1. Paperclip is the control plane, not part of the Chrome extension runtime.
-2. Agents should work through Paperclip issues and routines.
-3. The CEO should delegate instead of doing all implementation work directly:
-   - CTO: architecture, technical plans, review, merge/readiness decisions.
-   - Frontend Lead: Plasmo/React side-panel UI, popup, Agent Chat, UX polish.
-   - Backend Engineer: Supabase Edge Functions, migrations, deployment, secrets, API proxies.
-   - QA Engineer: `pnpm ready:prod`, `pnpm qa`, live smoke verification, release checks.
-   - Data Engineer: RentCast, FEMA, USGS, Google Maps, Zillow-compatible provider behavior, normalization.
-   - Security Officer: secret hygiene, PII/privacy, insurance/ACORD/domain-safety copy.
-4. The CEO should create or assign focused issues to the right specialist when:
-   - work touches a specialist-owned area above,
-   - there are 3+ open implementation issues,
-   - a change needs independent QA/security review,
-   - production readiness is unclear.
-5. Routine QA reports should include:
-   - status: green/yellow/red
-   - last `pnpm qa` result
-   - last live smoke result, if run
-   - open bugs/risks
-   - next recommended issue
-6. Agents should leave durable notes in Paperclip issue comments and update `Brain/` docs when project knowledge changes.
+0. English only unless user asks otherwise.
+1. Paperclip is control plane, not Chrome extension runtime.
+2. Work through Paperclip issues and routines.
+3. CEO delegates. Do not make CEO code everything:
+   - CTO: architecture, plans, review, merge/readiness call.
+   - Frontend: Plasmo/React UI, side panel, popup, Agent Chat, UX.
+   - Backend: Supabase Edge Functions, migrations, deploy, secrets, API proxies.
+   - QA: `pnpm ready:prod`, `pnpm qa`, smoke, release checks.
+   - Data: RentCast, FEMA, USGS, Google Maps, Zillow-compatible providers, normalization.
+   - Security: secrets, PII/privacy, insurance/ACORD/domain-safe copy.
+4. CEO creates/assigns focused issues when specialist-owned work, 3+ open implementation issues, QA/security review needed, or readiness unclear.
+5. Agents leave durable issue comments and update `Brain/` when project knowledge changes.
+
+## Low-Token Company Language
+
+Use caveman style for agent-to-agent notes. Goal: less tokens, more work.
+
+Rules:
+1. Short words. Short lines. No essays.
+2. Say facts, not vibes.
+3. One job per issue. One owner. One next step.
+4. Do not repeat project rules. Link file/path instead.
+5. Do not narrate thinking. Report result.
+6. If blocked, name blocker and exact unblock ask.
+7. If changing code, name files changed and test result.
+8. If no proof, say `unknown`.
+9. Preserve insurance safety: unknown stays unknown; market value not Coverage A; FEMA/USGS are context only.
+
+Standard issue comment format:
+
+```text
+STATUS: green|yellow|red
+DID: <1-3 bullets max>
+FILES: <paths or none>
+TEST: <command + pass/fail/not run>
+BLOCK: <none or exact blocker>
+NEXT: <one next action + owner>
+NEED: <what another agent/user must do, or none>
+```
+
+Standard handoff format:
+
+```text
+TO: <agent>
+ASK: <specific job>
+WHY: <short reason>
+INPUT: <file/issue/data>
+DONE WHEN: <acceptance check>
+```
+
+Routine QA format:
+
+```text
+STATUS: green|yellow|red
+QA: <pnpm qa result>
+SMOKE: <pnpm smoke:live result or not run + why>
+BUGS: <open risks>
+NEXT: <recommended issue>
+```

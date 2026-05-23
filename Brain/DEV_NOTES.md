@@ -40,10 +40,11 @@
 - `property_searches` stores compact normalized snapshots and provider statuses, not full raw provider payloads.
 - Paperclip control plane is local at `http://127.0.0.1:3100`; health endpoint is `/api/health`.
 - Paperclip company ID is `b98d93d6-8f28-4867-8e36-471e69c959dc`; agents operate in `/Users/rafiul/Documents/HaiderHomes`.
-- Paperclip agents were moved to NVIDIA on 2026-05-23: provider `nvidia`, model `qwen/qwen3-next-80b-a3b-instruct` for more sustainable long-running company execution.
-- NVIDIA credentials are stored in local Hermes env as `NVIDIA_API_KEY`; do not put the key in repo docs or source.
-- NVIDIA verification passed on 2026-05-23 with Hermes using both `qwen/qwen3-coder-480b-a35b-instruct` and `qwen/qwen3-next-80b-a3b-instruct`.
-- `qwen/qwen3-coder-480b-a35b-instruct` is stronger for deep coding bursts but triggered HTTP 429 under concurrent Paperclip heartbeats, so reserve it for focused work rather than always-on company routing.
+- Paperclip agents were moved from NVIDIA to DeepSeek on 2026-05-23: provider `deepseek`, model `deepseek-v4-flash` for lower-cost long-context company execution. Monthly Paperclip budget is $15 total: CEO $2.16, each specialist department $2.14. Autonomous heartbeat is enabled every 4 hours per agent with `maxConcurrentRuns: 1` and 15-minute cooldowns.
+- Paperclip agent language is optimized for low-token inter-agent work: caveman style, short facts, no essays, standard `STATUS/DID/FILES/TEST/BLOCK/NEXT/NEED` issue comments and `TO/ASK/WHY/INPUT/DONE WHEN` handoffs.
+- DeepSeek credential is stored only in local Hermes env as `DEEPSEEK_API_KEY` with `0600` file permissions; do not print it or store it in repo docs/source. Direct Hermes DeepSeek smoke passed on 2026-05-23.
+- NVIDIA verification passed on 2026-05-23 with Hermes using both `qwen/qwen3-coder-480b-a35b-instruct` and `qwen/qwen3-next-80b-a3b-instruct`, but NVIDIA is no longer the active Paperclip company route.
+- `qwen/qwen3-coder-480b-a35b-instruct` is stronger for deep coding bursts but triggered HTTP 429 under concurrent Paperclip heartbeats, so reserve it for focused fallback work rather than always-on company routing.
 - `nvidia/llama-3.1-nemotron-ultra-253b-v1` returned provider-side 404 for this account, so do not route Paperclip agents to it unless access changes.
 - Current deploy gates as of 2026-05-23: `pnpm ready:prod`, `pnpm qa`, and `pnpm package` pass; `build/chrome-mv3-prod.zip` exists.
 - `pnpm smoke:live` requires `PLASMO_PUBLIC_SUPABASE_URL` and `PLASMO_PUBLIC_SUPABASE_ANON_KEY`; if missing, public deploy remains yellow.

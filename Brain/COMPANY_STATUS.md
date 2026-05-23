@@ -51,7 +51,7 @@ Paperclip is the operating/control plane and should remain separate from the Chr
 - Data Engineer: RentCast, FEMA, USGS, Google Maps, Zillow-compatible provider behavior and normalization.
 - Security Officer: secret hygiene, PII/privacy, insurance-domain and ACORD safety language.
 
-All Paperclip agents were moved to NVIDIA model `qwen/qwen3-next-80b-a3b-instruct` on 2026-05-23 for sustainable longer-running company execution. The heavier `qwen/qwen3-coder-480b-a35b-instruct` verified successfully but hit NVIDIA HTTP 429 under concurrent Paperclip load, so it should be reserved for focused coding bursts. The CEO agent is active and specialist agents have focused issues queued.
+All Paperclip `hermes_local` agents were moved to DeepSeek provider `deepseek`, model `deepseek-v4-flash`, on 2026-05-23 for lower-cost long-context company execution. The Paperclip monthly company budget is set to $15.00, split across CEO ($2.16) plus CTO, Frontend, Backend, QA, Data, and Security ($2.14 each). All agents have autonomous heartbeats enabled every 4 hours with `maxConcurrentRuns: 1` and 15-minute cooldowns. Agent capabilities and `AGENTS.md` now enforce low-token caveman company language: short facts, no essays, standard `STATUS/DID/FILES/TEST/BLOCK/NEXT/NEED` comments, and `TO/ASK/WHY/INPUT/DONE WHEN` handoffs. `DEEPSEEK_API_KEY` is present in local Hermes env with restricted file permissions, and direct Hermes DeepSeek smoke passed on 2026-05-23. NVIDIA `qwen/qwen3-next-80b-a3b-instruct` remains a known fallback route; the heavier `qwen/qwen3-coder-480b-a35b-instruct` verified successfully but hit NVIDIA HTTP 429 under concurrent Paperclip load, so it should be reserved for focused coding bursts.
 
 ## Current Blockers
 

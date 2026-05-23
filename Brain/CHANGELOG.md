@@ -36,6 +36,8 @@
 - Confirmed Paperclip local health endpoint is OK while live smoke testing remains blocked by missing local Supabase public env vars.
 - Moved Hermes global config and all HaiderHomes Paperclip `hermes_local` agents to NVIDIA provider `nvidia`, sustainable always-on model `qwen/qwen3-next-80b-a3b-instruct`; heavier `qwen/qwen3-coder-480b-a35b-instruct` verified but hit HTTP 429 under concurrent Paperclip load.
 - Created a new Paperclip company execution slate for the broker-superpower north star: CEO coordination, Pretext/UX spike, data moat, architecture, QA benchmark, and security/compliance review.
+- Reconfigured all HaiderHomes Paperclip `hermes_local` agents to DeepSeek provider `deepseek`, model `deepseek-v4-flash`; set Paperclip company budget to $15/month split across the 7 agents; enabled autonomous 4-hour heartbeats with per-agent concurrency capped at 1; stored `DEEPSEEK_API_KEY` in local Hermes env and verified a direct DeepSeek smoke response.
+- Tightened Paperclip company communication: AGENTS.md now requires low-token caveman issue comments and handoffs; each agent capability prompt now tells it to use `STATUS/DID/BLOCK/NEXT/NEED` style and avoid essays.
 
 ## 0.1.0
 
