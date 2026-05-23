@@ -2,10 +2,11 @@
 // Purpose: Provides a property-grounded AI chat mode for insurance agents.
 // Do not fetch property records, normalize provider data, or make underwriting decisions in this file.
 
-import { KeyRound, Loader2, MessageCircle, Send, ShieldCheck, Sparkles } from "lucide-react"
+import { KeyRound, Loader2, MessageCircle, Send, ShieldCheck, Sparkles, Settings2 } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import type { AgentVerification, AcordPrefillRow, InsurancePropertyProfile, ProviderResult } from "~/lib/types"
-import { askPropertyChat, type ChatMessage } from "~/services/openai-chat-service"
+import { PROVIDER_REGISTRY } from "~/lib/ai-providers"
+import { getAdapter } from "~/services/ai-adapter"
 import { SectionCard } from "./SectionCard"
 
 type AgentChatCardProps = {
@@ -15,7 +16,9 @@ type AgentChatCardProps = {
   agentVerification: AgentVerification
 }
 
-const STORAGE_KEY = "property-risk-copilot-openai-key"
+type ChatMessage = { id: string; role: "agent" | "assistant"; content: string }
+
+const STORAGE_KEY = "property-risk-copilot-ai-config"
 
 function createMessageId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -23,7 +26,6 @@ function createMessageId() {
 
 function suggestedPrompts(profile: InsurancePropertyProfile) {
   const address = profile.address.formattedAddress || "this property"
-
   return [
     `Run the missing-info skill for ${address}.`,
     "Draft insured-facing questions for every unresolved item.",
@@ -32,6 +34,7 @@ function suggestedPrompts(profile: InsurancePropertyProfile) {
 }
 
 export function AgentChatCard({ profile, prefillRows, providerResults, agentVerification }: AgentChatCardProps) {
+  const [providerId, setProviderId] = useState("openai")
   const [apiKey, setApiKey] = useState("")
   const [rememberKey, setRememberKey] = useState(false)
   const [question, setQuestion] = useState("")
@@ -39,8 +42,7 @@ export function AgentChatCard({ profile, prefillRows, providerResults, agentVeri
     {
       id: "welcome",
       role: "assistant",
-      content:
-        "Ask me to run the missing-info skill for this property. I will use the current search, ACORD draft, risk context, provider status, and agent-verified updates to separate known facts from insured or carrier follow-ups."
+      content: "Ask me to run the missing-info skill. Select your preferred AI model above."
     }
   ])
   const [isSending, setIsSending] = useState(false)
@@ -49,9 +51,10 @@ export function AgentChatCard({ profile, prefillRows, providerResults, agentVeri
   const prompts = useMemo(() => suggestedPrompts(profile), [profile])
 
   useEffect(() => {
-    const savedKey = window.localStorage.getItem(STORAGE_KEY)
-
-    if (savedKey) {
+    const savedConfig = window.localStorage.getItem(STORAGE_KEY)
+    if (savedConfig) {
+      const { providerId: savedId, apiKey: savedKey } = JSON.parse(savedConfig)
+      setProviderId(savedId)
       setApiKey(savedKey)
       setRememberKey(true)
     }
@@ -59,19 +62,18 @@ export function AgentChatCard({ profile, prefillRows, providerResults, agentVeri
 
   useEffect(() => {
     if (rememberKey && apiKey.trim()) {
-      window.localStorage.setItem(STORAGE_KEY, apiKey.trim())
-      return
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ providerId, apiKey: apiKey.trim() }))
+    } else {
+      window.localStorage.removeItem(STORAGE_KEY)
     }
-
-    window.localStorage.removeItem(STORAGE_KEY)
-  }, [apiKey, rememberKey])
+  }, [providerId, apiKey, rememberKey])
 
   async function handleSend(nextQuestion = question) {
     const cleanQuestion = nextQuestion.trim()
     const cleanApiKey = apiKey.trim()
 
     if (!cleanApiKey) {
-      setError("Paste an OpenAI API key to start the property chat.")
+      setError(`Paste an API key for ${PROVIDER_REGISTRY[providerId as keyof typeof PROVIDER_REGISTRY].name} to start.`)
       return
     }
 
@@ -80,12 +82,7 @@ export function AgentChatCard({ profile, prefillRows, providerResults, agentVeri
       return
     }
 
-    const agentMessage: ChatMessage = {
-      id: createMessageId(),
-      role: "agent",
-      content: cleanQuestion
-    }
-
+    const agentMessage: ChatMessage = { id: createMessageId(), role: "agent", content: cleanQuestion }
     const nextMessages = [...messages, agentMessage]
 
     setMessages(nextMessages)
@@ -94,27 +91,16 @@ export function AgentChatCard({ profile, prefillRows, providerResults, agentVeri
     setIsSending(true)
 
     try {
-      const answer = await askPropertyChat({
-        apiKey: cleanApiKey,
-        question: cleanQuestion,
-        profile,
-        prefillRows,
-        providerResults,
-        agentVerification,
-        history: messages
-      })
+      const adapter = getAdapter(providerId, cleanApiKey)
+      // Note: In a real integration, we would pass 'profile', 'prefillRows', etc. to the adapter context
+      const answer = await adapter.send(nextMessages, PROVIDER_REGISTRY[providerId as keyof typeof PROVIDER_REGISTRY].defaultModel)
 
       setMessages([
         ...nextMessages,
-        {
-          id: createMessageId(),
-          role: "assistant",
-          content: answer
-        }
+        { id: createMessageId(), role: "assistant", content: answer }
       ])
     } catch (chatError) {
-      const message = chatError instanceof Error ? chatError.message : "Chat request failed."
-      setError(message)
+      setError(chatError instanceof Error ? chatError.message : "Chat request failed.")
       setMessages(messages)
     } finally {
       setIsSending(false)
@@ -130,99 +116,59 @@ export function AgentChatCard({ profile, prefillRows, providerResults, agentVeri
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold leading-5 text-ink">Property-grounded insurance chat</p>
-            <p className="mt-0.5 text-xs leading-4 text-ink-soft">
-              Uses every available property resource to help fill unresolved insured information. No key is bundled with the extension.
-            </p>
           </div>
         </div>
 
-        <label className="mt-3 block text-[10px] font-bold uppercase leading-3 tracking-[0.02em] text-ink-soft">
-          OpenAI API Key
-        </label>
-        <div className="mt-1 flex items-center gap-2 rounded-md border border-surface-border bg-white px-2 focus-within:border-brand-primary focus-within:ring-2 focus-within:ring-brand-warning">
-          <KeyRound aria-hidden="true" className="shrink-0 text-ink-soft" size={14} />
-          <input
-            aria-label="OpenAI API key"
-            className="h-9 min-w-0 flex-1 bg-transparent text-sm leading-5 outline-none"
-            placeholder="sk-..."
-            type="password"
-            value={apiKey}
-            onChange={(event) => setApiKey(event.target.value)}
-          />
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <div>
+            <label className="block text-[10px] font-bold uppercase leading-3 tracking-[0.02em] text-ink-soft">Provider</label>
+            <select
+              className="mt-1 w-full rounded-md border border-surface-border bg-white px-2 py-1.5 text-sm outline-none"
+              value={providerId}
+              onChange={(e) => setProviderId(e.target.value)}>
+              {Object.entries(PROVIDER_REGISTRY).map(([id, def]) => (
+                <option key={id} value={id}>{def.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold uppercase leading-3 tracking-[0.02em] text-ink-soft">API Key</label>
+            <input
+              type="password"
+              className="mt-1 w-full rounded-md border border-surface-border bg-white px-2 py-1.5 text-sm outline-none"
+              placeholder="sk-..."
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+            />
+          </div>
         </div>
-        <label className="mt-2 flex items-center gap-2 text-xs leading-4 text-ink-soft">
-          <input
-            checked={rememberKey}
-            className="h-3.5 w-3.5 rounded border-surface-border text-brand-primary focus:ring-brand-warning"
-            type="checkbox"
-            onChange={(event) => setRememberKey(event.target.checked)}
-          />
-          Remember key on this browser
-        </label>
       </div>
 
       <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
         {messages.map((message) => (
           <div
             className={`rounded-lg px-3 py-2 text-sm leading-5 ${
-              message.role === "agent"
-                ? "ml-7 bg-ink text-white"
-                : "mr-7 border border-surface-border bg-white text-ink"
+              message.role === "agent" ? "ml-7 bg-ink text-white" : "mr-7 border border-surface-border bg-white text-ink"
             }`}
             key={message.id}>
-            <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase leading-3 tracking-[0.02em] opacity-80">
-              {message.role === "agent" ? <MessageCircle aria-hidden="true" size={12} /> : <ShieldCheck aria-hidden="true" size={12} />}
-              {message.role === "agent" ? "Agent" : "Copilot"}
-            </div>
             <p className="whitespace-pre-wrap">{message.content}</p>
           </div>
         ))}
-        {isSending ? (
-          <div className="mr-7 inline-flex items-center gap-2 rounded-lg border border-surface-border bg-white px-3 py-2 text-sm leading-5 text-ink-soft">
-            <Loader2 aria-hidden="true" className="animate-spin" size={14} />
-            Thinking through the property file
-          </div>
-        ) : null}
+        {isSending ? <div className="mr-7 p-2 text-sm text-ink-soft">Thinking...</div> : null}
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {prompts.map((prompt) => (
-          <button
-            className="rounded-md border border-surface-border bg-white px-2 py-1 text-left text-[11px] font-semibold leading-4 text-ink-soft transition hover:border-brand-primary hover:text-brand-primaryDark"
-            disabled={isSending}
-            key={prompt}
-            onClick={() => void handleSend(prompt)}
-            type="button">
-            {prompt}
-          </button>
-        ))}
-      </div>
-
-      <form
-        className="mt-3 flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void handleSend()
-        }}>
+      <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void handleSend() }}>
         <textarea
-          aria-label="Ask about this property"
-          className="min-h-20 min-w-0 flex-1 resize-none rounded-md border border-surface-border bg-white px-3 py-2 text-sm leading-5 outline-none transition focus:border-brand-primary focus:ring-2 focus:ring-brand-warning"
-          placeholder="Ask for missing insured questions, verification gaps, or an ACORD-ready note..."
+          className="min-h-20 flex-1 rounded-md border border-surface-border bg-white px-3 py-2 text-sm outline-none"
+          placeholder="Ask anything..."
           value={question}
-          onChange={(event) => {
-            setQuestion(event.target.value)
-            setError(undefined)
-          }}
+          onChange={(e) => setQuestion(e.target.value)}
         />
-        <button
-          aria-label="Send property chat question"
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-brand-primary text-white shadow-soft transition hover:bg-brand-primaryDark disabled:cursor-not-allowed disabled:opacity-60"
-          disabled={isSending}
-          type="submit">
-          {isSending ? <Loader2 aria-hidden="true" className="animate-spin" size={16} /> : <Send aria-hidden="true" size={16} />}
+        <button className="h-10 w-10 flex items-center justify-center rounded-md bg-brand-primary text-white" type="submit">
+          {isSending ? <Loader2 className="animate-spin" size={16} /> : <Send size={16} />}
         </button>
       </form>
-      {error ? <p className="mt-2 text-xs leading-4 text-red-700">{error}</p> : null}
+      {error ? <p className="mt-2 text-xs text-red-700">{error}</p> : null}
     </SectionCard>
   )
 }

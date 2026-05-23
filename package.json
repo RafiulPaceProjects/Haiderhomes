@@ -9,6 +9,7 @@
     "build": "plasmo build",
     "package": "plasmo package",
     "postinstall": "node scripts/patch-plasmo-cache.cjs",
+    "ready:prod": "node scripts/production-readiness.cjs",
     "smoke:live": "node scripts/smoke-live-backend.cjs",
     "test": "jest --runInBand",
     "qa": "pnpm typecheck && pnpm test && pnpm build",

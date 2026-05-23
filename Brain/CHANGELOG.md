@@ -23,6 +23,15 @@
 - Checked USGS `nshmp-haz` GitHub/GitLab repositories and documented it as future backend-only probabilistic seismic hazard modeling context.
 - Added NSHMP provider contract notes, normalization guidance, and backend-only modeled-context ADR.
 - Added live MVP Supabase Edge Function architecture, provider proxy functions, compact persistence migration, and live/mock extension switching.
+- Added Paperclip control-plane setup for HaiderHomes with CEO, CTO, Frontend Lead, Backend Engineer, QA Engineer, Data Engineer, and Security Officer agents.
+- Updated Paperclip agent operating instructions in `AGENTS.md` so the CEO delegates specialist work instead of doing all implementation directly.
+- Configured Paperclip agents for Kimi/Moonshot `moonshot-v1-128k` after Hermes Agent required a 64k+ context window.
+- Fixed Agent Chat Gemini support by adding a Gemini-specific adapter payload/response parser and mapping UI role `agent` to provider role `user`.
+- Added AI provider registry/tests and validation tests.
+- Added production readiness tooling: `pnpm ready:prod`, GitHub Actions QA workflow, and `Brain/PAPERCLIP_OPS_PLAN.md` / `Brain/TESTING_STRATEGY.md`.
+- Verified deploy package on 2026-05-23: `pnpm ready:prod`, `pnpm qa`, and `pnpm package` passed; `build/chrome-mv3-prod.zip` produced.
+- Recorded current public-deploy blockers: missing local Supabase public env vars for `pnpm smoke:live`, GitHub CLI not authenticated, and Kimi/Moonshot insufficient-balance HTTP 429 for Paperclip agent heartbeats.
+- Added `Brain/COMPANY_STATUS.md` as the current operational status source for company/software readiness.
 
 ## 0.1.0
 

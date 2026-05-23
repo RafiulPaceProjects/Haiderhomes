@@ -38,6 +38,14 @@
 - Live MVP browser code calls Supabase Edge Functions only when `PLASMO_PUBLIC_SUPABASE_URL` and `PLASMO_PUBLIC_SUPABASE_ANON_KEY` are present.
 - Supabase Edge Functions require server-side `RENTCAST_API_KEY`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` secrets.
 - `property_searches` stores compact normalized snapshots and provider statuses, not full raw provider payloads.
+- Paperclip control plane is local at `http://127.0.0.1:3100`; health endpoint is `/api/health`.
+- Paperclip company ID is `b98d93d6-8f28-4867-8e36-471e69c959dc`; agents operate in `/Users/rafiul/Documents/HaiderHomes`.
+- Paperclip agents currently use Kimi/Moonshot `moonshot-v1-128k`; `moonshot-v1-32k` is below Hermes Agent's current 64k minimum context requirement.
+- Kimi/Moonshot heartbeats can fail with HTTP 429 insufficient balance until the account is recharged or agents move to another funded provider.
+- Current deploy gates as of 2026-05-23: `pnpm ready:prod`, `pnpm qa`, and `pnpm package` pass; `build/chrome-mv3-prod.zip` exists.
+- `pnpm smoke:live` requires `PLASMO_PUBLIC_SUPABASE_URL` and `PLASMO_PUBLIC_SUPABASE_ANON_KEY`; if missing, public deploy remains yellow.
+- GitHub remote is `https://github.com/RafiulPaceProjects/Haiderhomes.git`; `gh auth login` is required before pushing/CI verification.
+- Update `Brain/COMPANY_STATUS.md`, `Brain/CHANGELOG.md`, and any relevant Brain doc after each meaningful work session.
 
 ## Operational Mandate: Lead Engineer Mode
 

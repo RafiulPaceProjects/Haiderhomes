@@ -160,3 +160,45 @@ Scrape Zillow pages, reverse engineer hidden Zillow endpoints, or treat third-pa
 
 Impact:
 The app can still use latest listing/Zestimate-style context when legally and commercially configured, but it will label the source as market/listing context only. Low-cost orchestration will skip this call unless primary sources are incomplete, deep mode is enabled, or the user explicitly asks for Zillow-compatible lookup. Any official Zillow/Retsly/Bridge data must honor provider no-cache/no-retention terms.
+
+## ADR-013: Paperclip Is The Company Control Plane
+
+Decision:
+Run Paperclip beside the product repo as the HaiderHomes company control plane. Paperclip agents should operate through issues, routines, and specialist delegation, while the Chrome extension remains a standalone Plasmo/Supabase product.
+
+Reason:
+The product needs low-headcount company execution: roadmap ownership, implementation, QA, release checks, provider monitoring, and security/domain review without embedding management logic into the extension runtime.
+
+Alternatives considered:
+Keep all work in one general assistant session or run agents without a Paperclip issue board.
+
+Impact:
+Paperclip runs locally at `http://127.0.0.1:3100`; the company has CEO, CTO, Frontend Lead, Backend Engineer, QA Engineer, Data Engineer, and Security Officer agents. The CEO should delegate specialist work instead of handling every implementation directly.
+
+## ADR-014: Use 128k Kimi Model For Paperclip Hermes Agents
+
+Decision:
+Configure Paperclip Hermes agents with Kimi/Moonshot `moonshot-v1-128k` rather than `moonshot-v1-32k`.
+
+Reason:
+Hermes Agent now requires at least a 64k context window. `moonshot-v1-32k` fails initialization with a context-window error.
+
+Alternatives considered:
+Override Hermes context length, use a smaller model anyway, or move agents to another funded provider.
+
+Impact:
+Agent startup uses a compatible context window, but Paperclip runs still depend on Kimi/Moonshot account billing. Current observed blocker is HTTP 429 insufficient balance.
+
+## ADR-015: Production Deploy Requires Live Backend Smoke And CI
+
+Decision:
+Treat local package generation as sufficient for internal testing, but require live Supabase smoke testing and GitHub CI before public/Chrome Web Store production deployment.
+
+Reason:
+`pnpm ready:prod`, `pnpm qa`, and `pnpm package` prove the local artifact builds. They do not prove deployed Supabase public env vars, Edge Function secrets, RentCast/Google/FEMA/USGS behavior, or GitHub Actions health.
+
+Alternatives considered:
+Ship publicly after only local build and package checks.
+
+Impact:
+Current decision is GO for internal/manual Chrome extension testing, HOLD/YELLOW for public production until `pnpm smoke:live` passes with `PLASMO_PUBLIC_SUPABASE_URL` and `PLASMO_PUBLIC_SUPABASE_ANON_KEY`, Supabase secrets are verified, and GitHub auth/push/CI are complete.

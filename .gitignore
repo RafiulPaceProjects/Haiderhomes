@@ -13,3 +13,4 @@ output
 tsconfig.tsbuildinfo
 tmp-lmdb-test*
 supabase/.temp
+.paperclip-local-cli-*.json
